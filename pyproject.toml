@@ -5,7 +5,27 @@ description = "Minimal zero-dependency Python observability SDK"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
+authors = [
+    { name = "its-bismay", email = "2023ugee070@nitjsr.ac.in" },
+]
+keywords = ["observability", "tracing", "error-tracking", "monitoring", "sdk"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Monitoring",
+    "Typing :: Typed",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/its-bismay/tracekit"
+Repository = "https://github.com/its-bismay/tracekit"
+Issues = "https://github.com/its-bismay/tracekit/issues"
 
 [project.scripts]
 tracekit = "tracekit.cli:main"

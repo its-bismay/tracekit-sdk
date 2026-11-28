@@ -1,5 +1,8 @@
 # TraceKit
 
+[![PyPI](https://img.shields.io/pypi/v/tracekit-sdk.svg)](https://pypi.org/project/tracekit-sdk/)
+[![CI](https://github.com/its-bismay/tracekit/actions/workflows/ci.yml/badge.svg)](https://github.com/its-bismay/tracekit/actions/workflows/ci.yml)
+
 A minimal, zero-dependency Python observability SDK — error tracking and performance timing, inspired by Sentry but far smaller.
 
 **Package:** `tracekit-sdk` · **Import:** `tracekit` · **Python:** 3.12+ · **Dependencies:** none (stdlib only)
@@ -219,6 +222,19 @@ uv build                      # build wheel → dist/
 ```
 
 > **Note:** Phase 6 network tests use loopback TCP — run `uv run pytest -v` outside any sandbox environment that restricts `bind()`/`connect()`.
+
+---
+
+## Releasing
+
+Releases are published automatically to PyPI via GitHub Actions Trusted Publishing when a GitHub release is published:
+
+1. Bump `version` in `pyproject.toml`.
+2. Run `uv lock` to update the lockfile.
+3. Commit the changes: `git commit -am "Release vX.Y.Z"`.
+4. Tag the commit: `git tag vX.Y.Z`.
+5. Push the commit and tag: `git push && git push --tags`.
+6. Create and publish a GitHub Release for tag `vX.Y.Z`.
 
 ---
 

@@ -8,26 +8,29 @@ dist/
 build/
 .eggs/
 
-# uv / virtualenv
+# Environments
 .venv/
+.env
+.env.*
 .python-version
 
-# Editors
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Test / lint artifacts
+# Tool caches
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
 htmlcov/
 .coverage
 
-# TraceKit runtime output (examples)
+# TraceKit runtime output
 events.jsonl
+*.jsonl
+
+# Editor and OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+docs.md
