@@ -12,7 +12,7 @@ from typing import Any
 
 from tracekit.config import Config, parse_output
 from tracekit.event import build_error_event, build_message_event, build_span_event
-from tracekit.sinks import ConsoleSink, FileSink
+from tracekit.sinks import ConsoleSink, FileSink, HttpSink
 from tracekit.transport import Transport
 
 # ---------------------------------------------------------------------------
@@ -163,21 +163,24 @@ class Client:
             print(f"[TraceKit DEBUG] {msg}", file=sys.stderr)
 
     @staticmethod
-    def _make_sink(config: Config) -> ConsoleSink | FileSink:
+    def _make_sink(config: Config) -> ConsoleSink | FileSink | HttpSink:
         """
         Construct the appropriate sink from config.output.
 
-        HttpSink is created in Phase 6; unknown kinds fall back to ConsoleSink.
+        Supports: console, file:<path>, http://<url>, https://<url>.
+        Unknown kinds fall back to ConsoleSink with an optional debug warning.
         """
         kind, target = parse_output(config.output)
         if kind == "file" and target:
             return FileSink(target)
+        if kind in ("http", "https") and target:
+            return HttpSink(config.output)  # pass the full original URL
         if kind == "console":
             return ConsoleSink()
-        # Unknown kind (e.g. "http" before Phase 6): warn and fall back.
+        # Unknown kind: warn in debug mode and fall back to console.
         if config.debug:
             print(
-                f"[TraceKit] Sink '{kind}' not yet available; using ConsoleSink.",
+                f"[TraceKit] Sink '{kind}' not recognised; using ConsoleSink.",
                 file=sys.stderr,
             )
         return ConsoleSink()

@@ -11,6 +11,8 @@ from __future__ import annotations
 import contextlib
 import json
 import sys
+import time
+import urllib.request
 from typing import Any
 
 # ---------------------------------------------------------------------------
@@ -137,10 +139,67 @@ class FileSink:
 
 
 class HttpSink:
-    """Batch events and POST to an HTTP endpoint. — Phase 6."""
+    """
+    Buffer events and POST them in batches to an HTTP endpoint.
+
+    Flushing happens when either:
+    - The batch reaches MAX_BATCH_SIZE (20 events), or
+    - More than FLUSH_INTERVAL_S (2 seconds) have elapsed since the last flush.
+
+    Failed POSTs are retried up to MAX_RETRIES (3) times with exponential
+    backoff starting at 0.5 s. After all retries fail the batch is dropped —
+    never re-queued — so a dead endpoint cannot fill the buffer.
+
+    emit() is called from the Transport worker thread, so sleeping here delays
+    subsequent events but never touches the host application thread.
+    """
+
+    MAX_BATCH_SIZE: int = 20
+    FLUSH_INTERVAL_S: float = 2.0
+    MAX_RETRIES: int = 3
+    INITIAL_BACKOFF_S: float = 0.5
 
     def __init__(self, url: str) -> None:
         self._url = url
+        self._batch: list[dict[str, Any]] = []
+        self._last_flush: float = time.monotonic()
 
-    def emit(self, event: dict[str, Any]) -> None:  # noqa: D102
-        raise NotImplementedError("HttpSink is implemented in Phase 6.")
+    def emit(self, event: dict[str, Any]) -> None:
+        """Add event to the batch; flush if size or time threshold is reached."""
+        try:
+            self._batch.append(event)
+            age = time.monotonic() - self._last_flush
+            if len(self._batch) >= self.MAX_BATCH_SIZE or age >= self.FLUSH_INTERVAL_S:
+                self._flush()
+        except Exception:
+            pass  # sink errors must never surface to the worker
+
+    def _flush(self) -> None:
+        """POST the current batch; retries with exponential backoff on failure."""
+        if not self._batch:
+            return
+        batch, self._batch = self._batch, []
+        self._last_flush = time.monotonic()
+        self._post_with_retry(batch)
+
+    def _post_with_retry(self, batch: list[dict[str, Any]]) -> None:
+        """Attempt to POST batch up to MAX_RETRIES times; drops on final failure."""
+        payload = json.dumps(batch, default=str).encode()
+        backoff = self.INITIAL_BACKOFF_S
+        for attempt in range(self.MAX_RETRIES):
+            try:
+                req = urllib.request.Request(
+                    self._url,
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    if resp.status < 300:
+                        return  # success
+            except Exception:
+                pass  # fall through to retry
+            if attempt < self.MAX_RETRIES - 1:
+                time.sleep(backoff)
+                backoff *= 2.0
+        # All retries exhausted — drop the batch silently.

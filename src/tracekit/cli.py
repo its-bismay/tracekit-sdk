@@ -3,7 +3,7 @@ cli.py — Entry point for `tracekit tail` and `tracekit serve` sub-commands.
 
 Uses only argparse and the stdlib; no third-party CLI framework.
 `tracekit tail` is implemented here (Phase 5).
-`tracekit serve` will be added in Phase 6.
+`tracekit serve` is implemented here (Phase 6).
 """
 
 from __future__ import annotations
@@ -29,12 +29,25 @@ def main() -> None:
     )
     tail_p.add_argument("file", help="Path to the .jsonl event file to watch.")
 
-    # Phase 6 will add: sub.add_parser("serve", ...)
+    # -- serve ---------------------------------------------------------------
+    serve_p = sub.add_parser(
+        "serve",
+        help="Start a local HTTP viewer that accepts events on POST /ingest.",
+    )
+    serve_p.add_argument(
+        "--port",
+        type=int,
+        default=8765,
+        metavar="PORT",
+        help="Port to listen on (default: 8765).",
+    )
 
     args = parser.parse_args()
 
     if args.command == "tail":
         _cmd_tail(args.file)
+    elif args.command == "serve":
+        _cmd_serve(args.port)
     else:
         parser.print_help()
 
@@ -104,3 +117,28 @@ def _print_event(raw: str) -> None:
     except Exception:
         # Malformed JSON — always show the raw line so users see something.
         print(raw)
+
+
+# ---------------------------------------------------------------------------
+# tracekit serve
+# ---------------------------------------------------------------------------
+
+
+def _cmd_serve(port: int) -> None:
+    """Start the local HTTP viewer and block until Ctrl-C."""
+    from tracekit.viewer import ViewerServer  # noqa: PLC0415
+
+    server = ViewerServer(port=port)
+    server.start()
+    url = f"http://127.0.0.1:{port}"
+    print(f"[tracekit serve] Listening on {url}", file=sys.stderr)
+    ingest = f"{url}/ingest"
+    print(f"[tracekit serve] Ingest: {ingest}  (POST JSON)", file=sys.stderr)
+    print("[tracekit serve] Press Ctrl-C to stop.", file=sys.stderr)
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.stop()
