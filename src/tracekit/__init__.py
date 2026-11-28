@@ -14,6 +14,7 @@ from typing import Any
 from tracekit.client import Client, _set_client, get_client
 from tracekit.config import Config
 from tracekit.hooks import install_asyncio_hook, install_hooks
+from tracekit.integrations.logging import TraceKitHandler
 from tracekit.scope import add_breadcrumb, set_tag, set_user
 from tracekit.tracing import span, trace
 
@@ -32,6 +33,7 @@ __all__ = [
     "add_breadcrumb",
     "flush",
     "shutdown",
+    "TraceKitHandler",
 ]
 
 

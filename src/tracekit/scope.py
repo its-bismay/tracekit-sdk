@@ -70,12 +70,15 @@ def set_tag(key: str, value: str) -> None:
     _tags.set(updated)
 
 
-def add_breadcrumb(message: str, category: str | None = None) -> None:
+def add_breadcrumb(
+    message: str, category: str | None = None, **extra: Any
+) -> None:
     """
     Append a breadcrumb to the current context's trail.
 
     Breadcrumbs are ordered oldest-to-newest; only the last MAX_BREADCRUMBS
     are kept.  They appear on every subsequent event in this context.
+    Optional keyword arguments (e.g. level="warning") are stored in the crumb.
     """
     crumb: dict[str, Any] = {
         "ts": _now_ts(),
@@ -83,6 +86,7 @@ def add_breadcrumb(message: str, category: str | None = None) -> None:
     }
     if category is not None:
         crumb["category"] = category
+    crumb.update(extra)  # e.g. level="warning" from the logging integration
 
     updated = list(_breadcrumbs.get() or [])  # shallow copy
     updated.append(crumb)

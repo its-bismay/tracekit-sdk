@@ -12,6 +12,7 @@ from typing import Any
 
 from tracekit.config import Config, parse_output
 from tracekit.event import build_error_event, build_message_event, build_span_event
+from tracekit.filters import apply_filters
 from tracekit.sinks import ConsoleSink, FileSink, HttpSink
 from tracekit.transport import Transport
 
@@ -154,8 +155,15 @@ class Client:
             return {}
 
     def _send(self, event: dict[str, Any]) -> None:
-        """Enqueue event for background delivery — returns immediately."""
-        self._transport.enqueue(event)
+        """Apply filters then enqueue event for background delivery."""
+        filtered = apply_filters(
+            event,
+            sample_rate=self._config.sample_rate,
+            ignore_errors=self._config.ignore_errors,
+            before_send=self._config.before_send,
+        )
+        if filtered is not None:
+            self._transport.enqueue(filtered)
 
     def _debug(self, msg: str) -> None:
         """Print to stderr only when debug=True, so users never see SDK noise."""
