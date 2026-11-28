@@ -11,8 +11,9 @@ import sys
 from typing import Any
 
 from tracekit.config import Config, parse_output
-from tracekit.event import build_error_event, build_message_event
-from tracekit.sinks import ConsoleSink
+from tracekit.event import build_error_event, build_message_event, build_span_event
+from tracekit.sinks import ConsoleSink, FileSink
+from tracekit.transport import Transport
 
 # ---------------------------------------------------------------------------
 # Module-level client holder (the ONE permitted piece of global mutable state).
@@ -42,13 +43,13 @@ class Client:
     Co-ordinates event building, (future) filtering, and delivery.
 
     One instance exists per init() call; a re-call to init() replaces it.
-    In Phase 1 delivery is synchronous (sink called directly).
-    Phase 5 will introduce the background worker thread.
+    Delivery is asynchronous via Transport's daemon worker thread (Phase 5+).
     """
 
     def __init__(self, config: Config) -> None:
         self._config = config
-        self._sink = self._make_sink(config)
+        sink = self._make_sink(config)
+        self._transport = Transport(sink)
 
     # ------------------------------------------------------------------
     # Public capture methods — both wrapped so SDK errors never escape.
@@ -70,6 +71,7 @@ class Client:
                 resolved,
                 environment=self._config.environment,
                 release=self._config.release,
+                **self._scope_kwargs(),
             )
             self._send(event)
         except Exception as sdk_err:
@@ -83,18 +85,77 @@ class Client:
                 level,
                 environment=self._config.environment,
                 release=self._config.release,
+                **self._scope_kwargs(),
             )
             self._send(event)
         except Exception as sdk_err:
             self._debug(f"capture_message internal error: {sdk_err}")
 
+    def capture_span(
+        self, name: str, duration_ms: float, status: str
+    ) -> None:
+        """Build and deliver a span event. Never raises."""
+        try:
+            event = build_span_event(
+                name,
+                duration_ms,
+                status,
+                environment=self._config.environment,
+                release=self._config.release,
+                **self._scope_kwargs(),
+            )
+            self._send(event)
+        except Exception as sdk_err:
+            self._debug(f"capture_span internal error: {sdk_err}")
+
+    # ------------------------------------------------------------------
+    # flush / shutdown — forwarded to Transport
+    # ------------------------------------------------------------------
+
+    def flush(self, timeout: float = 2.0) -> None:
+        """Block until all queued events are delivered (or timeout expires)."""
+        try:
+            self._transport.flush(timeout)
+        except Exception as sdk_err:
+            self._debug(f"flush internal error: {sdk_err}")
+
+    def shutdown(self) -> None:
+        """Flush and stop the background worker thread. Safe to call multiple times."""
+        try:
+            self._transport.shutdown()
+        except Exception as sdk_err:
+            self._debug(f"shutdown internal error: {sdk_err}")
+
     # ------------------------------------------------------------------
     # Internal helpers
     # ------------------------------------------------------------------
 
+    def _scope_kwargs(self) -> dict[str, Any]:
+        """
+        Read the current context's scope and return only non-empty fields.
+
+        Imported lazily to keep the import graph acyclic at module load time.
+        Never raises — a broken scope must not suppress the event itself.
+        """
+        try:
+            from tracekit.scope import get_scope_data  # noqa: PLC0415
+
+            data = get_scope_data()
+            return {
+                k: v
+                for k, v in {
+                    "user": data["user"] or None,
+                    "tags": data["tags"] or None,
+                    "breadcrumbs": data["breadcrumbs"] or None,
+                }.items()
+                if v is not None
+            }
+        except Exception:
+            return {}
+
     def _send(self, event: dict[str, Any]) -> None:
-        """Deliver event to the sink (synchronous in Phase 1)."""
-        self._sink.emit(event)
+        """Enqueue event for background delivery — returns immediately."""
+        self._transport.enqueue(event)
 
     def _debug(self, msg: str) -> None:
         """Print to stderr only when debug=True, so users never see SDK noise."""
@@ -102,17 +163,18 @@ class Client:
             print(f"[TraceKit DEBUG] {msg}", file=sys.stderr)
 
     @staticmethod
-    def _make_sink(config: Config) -> ConsoleSink:
+    def _make_sink(config: Config) -> ConsoleSink | FileSink:
         """
         Construct the appropriate sink from config.output.
 
-        FileSink and HttpSink are created in Phase 5/6; for now unknown
-        kinds fall back to ConsoleSink with an optional debug warning.
+        HttpSink is created in Phase 6; unknown kinds fall back to ConsoleSink.
         """
-        kind, _target = parse_output(config.output)
+        kind, target = parse_output(config.output)
+        if kind == "file" and target:
+            return FileSink(target)
         if kind == "console":
             return ConsoleSink()
-        # Phases 5/6 will replace this branch with real sinks.
+        # Unknown kind (e.g. "http" before Phase 6): warn and fall back.
         if config.debug:
             print(
                 f"[TraceKit] Sink '{kind}' not yet available; using ConsoleSink.",

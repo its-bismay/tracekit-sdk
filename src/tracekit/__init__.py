@@ -14,6 +14,8 @@ from typing import Any
 from tracekit.client import Client, _set_client, get_client
 from tracekit.config import Config
 from tracekit.hooks import install_asyncio_hook, install_hooks
+from tracekit.scope import add_breadcrumb, set_tag, set_user
+from tracekit.tracing import span, trace
 
 __version__: str = "0.1.0"
 
@@ -23,9 +25,13 @@ __all__ = [
     "capture_exception",
     "capture_message",
     "install_asyncio_hook",
-    # Phase 3+: "trace", "span"
-    # Phase 4+: "set_user", "set_tag", "add_breadcrumb"
-    # Phase 5+: "flush", "shutdown"
+    "trace",
+    "span",
+    "set_user",
+    "set_tag",
+    "add_breadcrumb",
+    "flush",
+    "shutdown",
 ]
 
 
@@ -47,7 +53,9 @@ def init(
     """
     Configure the SDK and install exception hooks.
 
-    Call once at application startup. Calling again replaces the active client.
+    Call once at application startup. Calling again replaces the active client;
+    the old client's background worker is shut down gracefully first so no
+    events are lost.
     After calling init(), unhandled exceptions in the main thread and in
     worker threads are captured automatically.  For asyncio, also call
     tracekit.install_asyncio_hook(loop) once a loop is available.
@@ -62,6 +70,10 @@ def init(
             before_send=before_send,
             debug=debug,
         )
+        # Shut down the previous client's transport before replacing it.
+        old = get_client()
+        if old is not None:
+            old.shutdown()
         _set_client(Client(config))
         install_hooks()
     except Exception as e:
@@ -108,5 +120,40 @@ def capture_message(text: str, level: str = "info") -> None:
         if client is None:
             return
         client.capture_message(text, level)
+    except Exception:
+        pass  # public entry point: must never raise
+
+
+# ---------------------------------------------------------------------------
+# flush() / shutdown()
+# ---------------------------------------------------------------------------
+
+
+def flush(timeout: float = 2.0) -> None:
+    """
+    Block until all queued events are delivered to the sink (or timeout expires).
+
+    Safe to call before init() — it is a no-op in that case.
+    Use this in scripts and tests to ensure events land before the process exits.
+    """
+    try:
+        client = get_client()
+        if client is not None:
+            client.flush(timeout)
+    except Exception:
+        pass  # public entry point: must never raise
+
+
+def shutdown() -> None:
+    """
+    Flush all pending events and stop the background worker thread.
+
+    After this call the SDK is effectively disabled until init() is called again.
+    Safe to call before init() or multiple times — it is idempotent.
+    """
+    try:
+        client = get_client()
+        if client is not None:
+            client.shutdown()
     except Exception:
         pass  # public entry point: must never raise

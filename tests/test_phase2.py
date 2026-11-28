@@ -56,6 +56,7 @@ def test_capture_no_client_is_silent() -> None:
 def test_capture_with_client_emits(capsys: pytest.CaptureFixture[str]) -> None:
     tracekit.init(output="console", environment="test")
     _capture(_make_exc("direct capture"))
+    tracekit.flush()
     out = capsys.readouterr()
     assert "ValueError" in out.err
     assert "direct capture" in out.err
@@ -77,6 +78,7 @@ def test_sys_hook_captures_exception(
     exc = _make_exc("unhandled!")
     # Call directly — simulates what Python does on unhandled exceptions.
     installed_hook(type(exc), exc, exc.__traceback__)
+    tracekit.flush()
     out = capsys.readouterr()
     assert "ERROR" in out.err
     assert "unhandled!" in out.err
@@ -148,7 +150,7 @@ def test_threading_hook_captures_exception(
     t.start()
     barrier.wait()   # wait until the exception is about to propagate
     t.join(timeout=5)
-
+    tracekit.flush()
     out = capsys.readouterr()
     assert "RuntimeError" in out.err
     assert "thread crashed" in out.err
@@ -226,6 +228,7 @@ def test_asyncio_hook_captures_exception(
     finally:
         loop.close()
 
+    tracekit.flush()
     out = capsys.readouterr()
     assert "RuntimeError" in out.err
     assert "async unhandled" in out.err

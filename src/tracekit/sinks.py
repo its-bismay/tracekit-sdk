@@ -114,13 +114,26 @@ class ConsoleSink:
 
 
 class FileSink:
-    """Append one JSON object per line to a file (JSONL). — Phase 5."""
+    """
+    Append one JSON object per line to a file (JSONL).
+
+    Opens and closes the file on every emit() call so that:
+    - Multiple processes can safely share the same file.
+    - The file is always readable even while the app is running.
+    - No file descriptor is held open between events.
+    """
 
     def __init__(self, path: str) -> None:
         self._path = path
 
-    def emit(self, event: dict[str, Any]) -> None:  # noqa: D102
-        raise NotImplementedError("FileSink is implemented in Phase 5.")
+    def emit(self, event: dict[str, Any]) -> None:
+        """Serialise event as JSON and append one line; silently swallows errors."""
+        try:
+            line = json.dumps(event, default=str) + "\n"
+            with open(self._path, "a", encoding="utf-8") as f:
+                f.write(line)
+        except Exception:
+            pass  # broken FS must never surface into the worker thread
 
 
 class HttpSink:

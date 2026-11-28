@@ -295,6 +295,7 @@ def test_capture_exception_explicit(capsys: pytest.CaptureFixture[str]) -> None:
     tracekit.init(output="console", environment="test")
     exc = _make_exc_with_tb("explicit")
     tracekit.capture_exception(exc)
+    tracekit.flush()
     captured = capsys.readouterr()
     assert "explicit" in captured.err
 
@@ -306,6 +307,7 @@ def test_capture_exception_from_exc_info(capsys: pytest.CaptureFixture[str]) -> 
         raise TypeError("from exc_info")
     except TypeError:
         tracekit.capture_exception()
+    tracekit.flush()
     captured = capsys.readouterr()
     assert "TypeError" in captured.err
     assert "from exc_info" in captured.err
@@ -324,6 +326,7 @@ def test_capture_exception_no_active_exc_is_silent(
 def test_capture_message(capsys: pytest.CaptureFixture[str]) -> None:
     tracekit.init(output="console", environment="test")
     tracekit.capture_message("deployment started", level="info")
+    tracekit.flush()
     captured = capsys.readouterr()
     assert "deployment started" in captured.err
 

@@ -135,6 +135,39 @@ def build_error_event(
     return event
 
 
+def build_span_event(
+    name: str,
+    duration_ms: float,
+    status: str,
+    *,
+    environment: str,
+    release: str | None,
+    user: dict[str, Any] | None = None,
+    tags: dict[str, str] | None = None,
+    breadcrumbs: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """
+    Build a span event dict for @trace / span().
+
+    level mirrors status so error spans show as errors in ConsoleSink.
+    duration_ms is rounded to 3 decimal places (microsecond precision).
+    """
+    level = "error" if status == "error" else "info"
+    event = _base_event("span", level, environment, release)
+    event["span"] = {
+        "name": name,
+        "duration_ms": round(duration_ms, 3),
+        "status": status,
+    }
+    if user:
+        event["user"] = user
+    if tags:
+        event["tags"] = tags
+    if breadcrumbs:
+        event["breadcrumbs"] = breadcrumbs
+    return event
+
+
 def build_message_event(
     text: str,
     level: str = "info",
