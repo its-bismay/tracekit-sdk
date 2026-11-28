@@ -1,10 +1,107 @@
 """
-tracekit — public API surface.
+tracekit — public API surface (PRD §1.5).
 
-Only symbols explicitly listed in the PRD §1.5 are exported here.
-Implementation lives in the sub-modules; this file stays thin.
+Only the symbols listed here are part of the public contract.
+Internals live in sub-modules; this file stays thin.
 """
+
+from __future__ import annotations
+
+import sys
+from collections.abc import Callable
+from typing import Any
+
+from tracekit.client import Client, _set_client, get_client
+from tracekit.config import Config
 
 __version__: str = "0.1.0"
 
-# Phase 1+ will fill these imports from the respective sub-modules.
+__all__ = [
+    "__version__",
+    "init",
+    "capture_exception",
+    "capture_message",
+    # Phase 3+: "trace", "span"
+    # Phase 4+: "set_user", "set_tag", "add_breadcrumb"
+    # Phase 5+: "flush", "shutdown"
+]
+
+
+# ---------------------------------------------------------------------------
+# init()
+# ---------------------------------------------------------------------------
+
+
+def init(
+    output: str = "console",
+    *,
+    environment: str = "production",
+    release: str | None = None,
+    sample_rate: float = 1.0,
+    ignore_errors: list[type[BaseException] | str] | None = None,
+    before_send: Callable[[dict[str, Any]], dict[str, Any] | None] | None = None,
+    debug: bool = False,
+) -> None:
+    """
+    Configure the SDK and install exception hooks.
+
+    Call once at application startup. Calling again replaces the active client.
+    Exception hooks (sys.excepthook etc.) are installed in Phase 2.
+    """
+    try:
+        config = Config(
+            output=output,
+            environment=environment,
+            release=release,
+            sample_rate=sample_rate,
+            ignore_errors=ignore_errors if ignore_errors is not None else [],
+            before_send=before_send,
+            debug=debug,
+        )
+        _set_client(Client(config))
+    except Exception as e:
+        # init() must never crash the host application.
+        print(f"[TraceKit] init() failed: {e}", file=sys.stderr)
+
+
+# ---------------------------------------------------------------------------
+# capture_exception()
+# ---------------------------------------------------------------------------
+
+
+def capture_exception(exc: BaseException | None = None) -> None:
+    """
+    Manually report an exception.
+
+    If exc is None and called from inside an except block, captures the
+    current exception via sys.exc_info().  No-op when init() has not been
+    called or there is no active exception to report.
+    """
+    try:
+        client = get_client()
+        if client is None:
+            return
+        client.capture_exception(exc)
+    except Exception:
+        pass  # public entry point: must never raise
+
+
+# ---------------------------------------------------------------------------
+# capture_message()
+# ---------------------------------------------------------------------------
+
+
+def capture_message(text: str, level: str = "info") -> None:
+    """
+    Report a free-form message event.
+
+    level must be one of "debug", "info", "warning", "error".
+    No-op when init() has not been called.
+    """
+    try:
+        client = get_client()
+        if client is None:
+            return
+        client.capture_message(text, level)
+    except Exception:
+        pass  # public entry point: must never raise
