@@ -13,6 +13,7 @@ from typing import Any
 
 from tracekit.client import Client, _set_client, get_client
 from tracekit.config import Config
+from tracekit.hooks import install_asyncio_hook, install_hooks
 
 __version__: str = "0.1.0"
 
@@ -21,6 +22,7 @@ __all__ = [
     "init",
     "capture_exception",
     "capture_message",
+    "install_asyncio_hook",
     # Phase 3+: "trace", "span"
     # Phase 4+: "set_user", "set_tag", "add_breadcrumb"
     # Phase 5+: "flush", "shutdown"
@@ -46,7 +48,9 @@ def init(
     Configure the SDK and install exception hooks.
 
     Call once at application startup. Calling again replaces the active client.
-    Exception hooks (sys.excepthook etc.) are installed in Phase 2.
+    After calling init(), unhandled exceptions in the main thread and in
+    worker threads are captured automatically.  For asyncio, also call
+    tracekit.install_asyncio_hook(loop) once a loop is available.
     """
     try:
         config = Config(
@@ -59,6 +63,7 @@ def init(
             debug=debug,
         )
         _set_client(Client(config))
+        install_hooks()
     except Exception as e:
         # init() must never crash the host application.
         print(f"[TraceKit] init() failed: {e}", file=sys.stderr)
