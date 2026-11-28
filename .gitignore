@@ -25,6 +25,9 @@ htmlcov/
 events.jsonl
 *.jsonl
 
+# Docs website (kept out of SDK repo)
+docs-website/
+
 # Editor and OS
 .vscode/
 .idea/

@@ -1,7 +1,7 @@
 # TraceKit
 
 [![PyPI](https://img.shields.io/pypi/v/tracekit-sdk.svg)](https://pypi.org/project/tracekit-sdk/)
-[![CI](https://github.com/its-bismay/tracekit/actions/workflows/ci.yml/badge.svg)](https://github.com/its-bismay/tracekit/actions/workflows/ci.yml)
+[![CI](https://github.com/its-bismay/tracekit-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/its-bismay/tracekit-sdk/actions/workflows/ci.yml)
 
 A minimal, zero-dependency Python observability SDK — error tracking and performance timing, inspired by Sentry but far smaller.
 

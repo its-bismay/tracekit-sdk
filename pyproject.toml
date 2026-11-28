@@ -37,6 +37,9 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/tracekit"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["docs-website/", "resources/"]
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",
