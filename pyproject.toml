@@ -23,9 +23,9 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/its-bismay/tracekit"
-Repository = "https://github.com/its-bismay/tracekit"
-Issues = "https://github.com/its-bismay/tracekit/issues"
+Homepage = "https://github.com/its-bismay/tracekit-sdk"
+Repository = "https://github.com/its-bismay/tracekit-sdk"
+Issues = "https://github.com/its-bismay/tracekit-sdk/issues"
 
 [project.scripts]
 tracekit = "tracekit.cli:main"
